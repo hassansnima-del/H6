@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -24,21 +24,31 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          cmdline-tools-version: 'latest'
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Extract Android project
+        run: |
+          mkdir -p extracted
+          unzip -q "إدارة_الحربي_Android_Studio.zip" -d extracted
+
+          PROJECT_DIR=$(find extracted -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Android project files were not found in ZIP"
+            find extracted -maxdepth 4 -type f
+            exit 1
+          fi
+
+          cp -a "$PROJECT_DIR"/. "$GITHUB_WORKSPACE"/
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Check project files
-        run: |
-          ls -la
-          test -d app || (echo "ERROR: app folder is missing"; exit 1)
-          test -f app/build.gradle.kts -o -f app/build.gradle || (echo "ERROR: app Gradle file is missing"; exit 1)
-
-      - name: Create Wrapper
+      - name: Prepare Gradle
         run: |
           if [ ! -f gradlew ]; then
             gradle wrapper --gradle-version 8.9
